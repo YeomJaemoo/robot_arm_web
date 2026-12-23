@@ -1,6 +1,6 @@
 # Robot Arm Lab · 로봇팔 실험실
 
-**[로봇팔 실험실 열기](https://yeomjaemoo.github.io/robot_arm_web/)** · [실습 교재 PDF](lessons/robot_arm_lesson.pdf) · [Windows 설치 안내](처음_실행하기.md)
+**[로봇팔 실험실 열기](https://yeomjaemoo.github.io/robot_arm_web/)** · [실습 교재 PDF](lessons/robot_arm_lesson.pdf) · [Arduino V3 스케치](roboarm_ai_ino_v3/roboarm_ai_ino_v3.ino) · [Windows 설치 안내](처음_실행하기.md)
 
 다섯 개의 슬라이더로 로봇팔을 움직여 보고, 카메라로 인식한 내 팔과 손의 움직임이 어떻게 모터 명령으로 바뀌는지 실험합니다. **학생은 Windows PC에서 Chrome 또는 Edge로 수업 주소만 열면 됩니다.** GitHub 로그인이나 Python 설치는 필요 없습니다.
 
@@ -59,14 +59,34 @@
 
 학생들에게 **https://yeomjaemoo.github.io/robot_arm_web/** 를 공유하세요. 웹 파일과 AI 모델은 최초 약 35MB입니다. 여러 PC를 쓴다면 수업 전에 각 PC의 수업용 브라우저에서 한 번 열어 두고 오프라인 준비 여부를 확인하세요. 학교의 카메라·USB 접근 정책도 확인합니다.
 
-실물 조작에는 **V3 펌웨어가 설치된 Arduino Uno**와 데이터 전송용 USB 케이블이 추가로 필요합니다. 이 저장소에는 보드에 올릴 `.ino` 파일이 포함되어 있지 않습니다.
+## Arduino Uno에 V3 펌웨어 올리기
 
-### 실물 연결 전 확인
+**실물 로봇을 연결할 때만** 진행합니다. 가상 실습과 카메라 인식에는 Arduino IDE가 필요 없습니다. 이미 같은 V3 스케치가 설치된 보드는 아래 5단계부터 확인하세요.
 
-1. 원본 프로젝트의 roboarm_ai_ino_v3/roboarm_ai_ino_v3.ino를 Arduino Uno에 올립니다. V3의 HOLD? 응답과 축별 정지 기호를 지원해야 합니다. 기존에 이 버전을 올렸다면 재업로드할 필요가 없습니다.
-2. USB를 연결하기 전에 보드가 재시작되며 전 축에 90도 명령을 보낼 수 있음을 안내합니다. 움직이는 부분과 집게에서 손을 떼고 주변을 비웁니다. 소프트웨어 정지는 전원 차단 기능이 아닙니다.
-3. 기존 Python 프로그램과 Arduino 시리얼 모니터를 닫습니다. 포트는 한 프로그램에서만 엽니다.
-4. 카메라와 USB를 허용할 수 있는 학생 계정으로 미리 점검합니다. 관리자가 막은 경우 학교 담당자에게 문의합니다. 사이트를 다른 LMS 화면에 삽입하는 대신 별도 탭에서 직접 엽니다.
+[스케치 원본 보기](roboarm_ai_ino_v3/roboarm_ai_ino_v3.ino) · [전체 프로젝트 ZIP 다운로드](https://github.com/YeomJaemoo/robot_arm_web/archive/refs/heads/main.zip) · [Arduino IDE 다운로드](https://www.arduino.cc/en/software/)
+
+> 보드가 재시작하면 다섯 축에 90° 명령을 보냅니다. USB를 꽂거나 업로드하기 전에 로봇팔과 집게가 움직일 공간을 확보하고 손을 떼세요. 화면의 정지 버튼은 모터 전원을 차단하지 않습니다.
+
+1. 전체 ZIP을 압축 해제하고 Arduino IDE에서 **파일 → 열기**로 `roboarm_ai_ino_v3/roboarm_ai_ino_v3.ino`를 엽니다. 파일 하나만 받았다면 같은 이름의 `roboarm_ai_ino_v3` 폴더 안에 넣으세요.
+2. 보드 관리자에서 **Arduino AVR Boards**를 확인하고 라이브러리 관리자에서 **Servo**와 **LiquidCrystal_I2C**를 설치합니다. `Wire`는 Uno 보드 패키지에 포함됩니다. 아래 표의 조합으로 컴파일을 확인했습니다.
+3. 웹 앱에서 **Q**로 기존 USB 연결을 종료하고 다른 시리얼 프로그램을 닫습니다. 데이터 전송용 USB 케이블로 보드를 연결한 뒤 Arduino IDE에서 **Arduino Uno**와 해당 **COM 포트**를 선택합니다.
+4. **검증(✓)**을 눌러 컴파일한 뒤 **업로드(→)**를 누릅니다. 완료되면 IDE의 시리얼 모니터와 시리얼 플로터를 닫습니다.
+5. Chrome 또는 Edge에서 [로봇팔 실험실](https://yeomjaemoo.github.io/robot_arm_web/)을 엽니다. **USB 연결 → 포트 선택**에서 같은 보드를 선택하고 **실물 · V3 연결됨**을 확인합니다. 실물 모드에서는 수동 슬라이더가 잠깁니다.
+6. 아래 **실물 조작과 보정**을 참고해 로봇별 범위를 확인한 뒤 **카메라 켜기 → 인식 준비 완료 → 따라 하기** 순서로 진행합니다. **Esc**로 정지하고 **Q**로 연결을 종료합니다.
+
+### 보드 설정과 확인 사항
+
+| 항목 | 스케치에서 사용하는 값 |
+|---|---|
+| 보드 | Arduino Uno, Arduino AVR Boards 1.8.7 |
+| 서보 | Servo 1.2.2, 어깨 D5 · 팔꿈치 D6 · 손목 D7 · 회전 D4 · 그리퍼 D8 |
+| LCD | LiquidCrystal_I2C 2.0.0 (Martin Kubovčík, Frank de Brabander), I²C 주소 `0x27`, 16열 2행 |
+| 시리얼 통신 | 9600 bps, 줄 끝 LF. 웹 앱이 `HOLD?`를 보내면 보드는 `V3`와 마지막으로 지시한 다섯 각도를 응답합니다. |
+| 정지 | `STOP`을 받거나 500ms 동안 새 동작 명령이 없으면 마지막으로 지시한 위치를 유지합니다. |
+
+- **헤더를 찾을 수 없음** — 오류에 나온 `Servo.h` 또는 `LiquidCrystal_I2C.h`에 해당하는 라이브러리를 설치하고 다시 검증합니다. LCD를 연결하지 않아도 원본 코드를 컴파일하려면 LCD 라이브러리가 필요합니다.
+- **LCD에 글자가 보이지 않음** — 실제 모듈의 주소와 크기를 스케치의 `LiquidCrystal_I2C lcd(0x27, 16, 2);`와 대조하세요. 위 조합에서 AVR 호환성 경고가 있었지만 컴파일은 완료됐습니다. LCD 표시와 모터 동작은 실제 장비에서 확인하세요.
+- **V3 응답 없음** — 업로드한 보드와 웹에서 선택한 포트가 같은지 확인하고, 시리얼 모니터 등 포트를 사용하는 다른 프로그램을 닫은 뒤 다시 연결하세요.
 
 ## Windows에서 파일로 직접 실행하기
 
