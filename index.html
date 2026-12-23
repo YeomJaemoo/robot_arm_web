@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23315deb'/%3E%3Cpath d='M7 26H25M13 25L21 15 12 7 7 13' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E"
+    />
+    <title>Robot Arm Lab · 로봇팔 실험실</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="manifest" href="manifest.webmanifest" />
+  </head>
+  <body>
+    <dialog id="local-help">
+      <h2>로봇팔 실험실 실행 방법</h2>
+      <p>파일을 직접 열면 브라우저가 프로그램 실행을 차단합니다.</p>
+      <p>Windows에서 Python 3이 설치되어 있다면 같은 폴더의 <strong>start.cmd</strong>를 더블클릭하세요.</p>
+      <p>수업용 웹 주소를 받았다면 Chrome이나 Edge에서 그 주소를 여세요.</p>
+    </dialog>
+    <script>
+      if (location.protocol === "file:") document.getElementById("local-help").showModal();
+    </script>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <svg width="42" viewBox="0 0 44 44" aria-hidden="true">
+            <path d="M22 6v8" stroke="#17346a" stroke-width="3"/>
+            <circle cx="22" cy="6" r="4" fill="#ffb42a"/>
+            <rect x="1" y="20" width="42" height="11" rx="4" fill="#153878"/>
+            <rect x="4" y="11" width="36" height="28" rx="10" fill="#315deb"/>
+            <rect x="9" y="16" width="26" height="16" rx="7" fill="white"/>
+            <path d="M17 22v4m10-4v4" stroke="#153878" stroke-width="3.8" stroke-linecap="round"/>
+          </svg>Robot Arm <span>Lab</span>
+        </div>
+        <nav id="tabs">
+          <button class="active"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h5m4 0h7M4 17h9m4 0h3M13 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>자유 조작</button><button><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5V3h6v4H9V5H5v16h14V5h-4M9 14l2 2 4-5"/></svg>단계별 학습</button
+          ><button><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8m-6 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/></svg>원리 실험</button><button><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>교재 보기</button>
+        </nav>
+        <button id="settings"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg>서보 보정</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="desk">
+        <div class="top">
+          <div>
+            <h1 id="title">로봇팔 조작실</h1>
+            <div id="hint">
+              슬라이더로 관절을 움직이거나 카메라를 켜고 내 팔의 움직임을 따라 하게 해 보세요.
+            </div>
+          </div>
+          <div class="status">
+            <span id="link">가상 모드</span><span id="state">대기 중</span>
+          </div>
+        </div>
+        <div class="grid">
+          <section class="card workspace">
+            <div class="stage" id="stage">
+              <video id="video" muted playsinline hidden></video
+              ><canvas id="overlay" hidden></canvas>
+              <div id="sim"></div>
+              <div class="hud">
+                <b id="view">가상 로봇팔</b><span id="fps">V3 · 5축</span>
+              </div>
+              <div id="modeTag">서보 목표각 미리보기</div>
+            </div>
+            <div class="controls">
+              <button id="camera">카메라 켜기</button
+              ><button id="connect">USB 연결</button
+              ><button id="start" class="primary">▶ 따라 하기</button
+              ><button id="stop" class="danger">■ 정지</button>
+            </div>
+            <div id="message" role="status">
+              카메라 영상은 이 기기에서만 처리합니다.
+            </div>
+          </section>
+          <aside class="card">
+            <section id="free">
+              <div class="row">
+                <h2><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>관절 모니터</h2>
+                <button id="reset"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/></svg>초기화</button>
+              </div>
+              <p id="guide">슬라이더로 가상 로봇팔을 조작하세요.</p>
+              <div id="joints"></div>
+            </section>
+            <section id="learn" hidden>
+              <div class="row">
+                <h2>실습 미션</h2>
+                <b id="score"></b>
+              </div>
+              <div id="steps"></div>
+              <div id="mission"></div>
+              <div id="feedback" aria-live="polite"></div>
+              <button id="next">다음 미션 →</button>
+              <hr />
+              <div class="row">
+                <button id="csv">결과 CSV</button
+                ><button id="clear">기록 초기화</button>
+              </div>
+            </section>
+            <section id="lab" hidden>
+              <h2><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8m-6 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/></svg>원리 실험실</h2>
+              <p>가상 실험 전용 · 실물 제어는 정지됩니다.</p>
+              <label
+                ><input type="checkbox" id="ids" checked /> 랜드마크 번호</label
+              >
+              <label
+                ><input type="checkbox" id="mirror" checked /> 거울 화면</label
+              >
+              <h3>팔꿈치 각도 변환</h3>
+              <input id="bend" type="range" min="0" max="135" value="90" />
+              <div id="formula"></div>
+              <label
+                >필터 계수 <output id="alpha"></output
+                ><input id="smooth" type="range" min="1" max="100" value="40"
+              /></label>
+              <canvas id="graph" width="600" height="144"></canvas
+              ><small>주황 · D6 원래 목표　초록 · 필터 적용</small>
+              <h3>오른손 손가락 간격</h3>
+              <input id="ratio" type="range" min="0" max="60" value="25" />
+              <div id="gripInfo"></div>
+            </section>
+          </aside>
+        </div>
+        <details class="card" id="wire">
+          <summary>시리얼 데이터 <code id="packet">대기 중</code></summary>
+          <p>
+            9600 bps · 어깨, 팔꿈치, 손목, 회전, 그리퍼 순서입니다. 하이픈은
+            해당 축 정지를 뜻합니다. 화면에는 목표값이 표시됩니다. 모터의 실제
+            위치를 측정하지 않습니다.
+          </p>
+        </details>
+      </section>
+      <section id="book" hidden class="card">
+        <div class="row">
+          <h2>내 오른팔을 따라 하는 로봇팔</h2>
+          <div>
+            <button id="htmlView">웹 교재</button>
+            <button id="pdfView">PDF 보기</button>
+            <a href="lessons/robot_arm_lesson.pdf" download>PDF 저장</a>
+          </div>
+        </div>
+        <article id="article"></article>
+        <div id="pages" hidden></div>
+      </section>
+      <footer>
+        <span id="offline">오프라인 자료 준비 중…</span
+        ><span><kbd>Space</kbd> 시작·일시정지　<kbd>C</kbd> 보정　<kbd>Q</kbd> 종료　<kbd>Esc</kbd> 정지</span>
+      </footer>
+    </main>
+    <dialog id="cal">
+      <h2>서보 보정</h2>
+      <p id="calmode"></p>
+      <p>
+        로봇 주변을 비우고 한 축씩 시험하세요. 보정 범위는 로봇마다 다릅니다.
+      </p>
+      <select id="axis">
+        <option>어깨 D5</option>
+        <option>팔꿈치 D6</option>
+        <option>손목 D7</option>
+      </select>
+      <div class="row">
+        <button id="minus">− 1°</button><strong id="deg"></strong
+        ><button id="plus">＋ 1°</button>
+      </div>
+      <div id="range"></div>
+      <div class="row">
+        <button id="lo">최솟값 지정</button><button id="hi">최댓값 지정</button
+        ><button id="extend">상한 +1°</button>
+      </div>
+      <label><input id="reverse" type="checkbox" /> 방향 뒤집기</label>
+      <button id="default">이 축 초기화</button>
+      <hr />
+      <button id="export">JSON 저장</button>
+      <button id="import">JSON 불러오기</button
+      ><input type="file" id="file" hidden accept=".json" />
+      <p id="calerror"></p>
+      <div class="row">
+        <button id="cancel">취소</button
+        ><button id="holdCal" class="danger">■ 정지</button
+        ><button id="save" class="primary">적용하고 닫기</button>
+      </div>
+    </dialog>
+    <dialog id="usb">
+      <h2>Arduino V3 연결</h2>
+      <p>
+        USB 연결 시 보드가 재시작해 서보가 90°로 움직일 수 있습니다. 주변을
+        비우고 시리얼 모니터를 닫으세요.
+      </p>
+      <p>정지는 모터 전원을 끄지 않습니다.</p>
+      <div class="row">
+        <button id="skip">취소</button
+        ><button class="primary" id="choose">포트 선택</button>
+      </div>
+    </dialog>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

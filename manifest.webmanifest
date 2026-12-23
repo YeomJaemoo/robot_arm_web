@@ -1,0 +1,9 @@
+{
+  "name": "Robot Arm Lab · 로봇팔 실험실",
+  "short_name": "Robot Arm Lab",
+  "start_url": "./",
+  "display": "standalone",
+  "lang": "ko",
+  "theme_color": "#315deb",
+  "background_color": "#f5f7fc"
+}
