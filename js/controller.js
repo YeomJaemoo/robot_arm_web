@@ -39,7 +39,8 @@ function turn(a, b, c) {
   return (Math.atan2(x * v - y * u, x * u + y * v) * 180) / Math.PI;
 }
 export function angles([a, b, c, d, e]) {
-  const s = turn(a, b, c),
+  // Without the hip, measure the upper arm against screen vertical.
+  const s = turn(a ?? (b && [b[0], b[1] + 40]), b, c),
     f = turn(b, c, d),
     w = turn(c, d, e);
   return [
@@ -56,7 +57,7 @@ export function observe(pose, hands, w, h) {
   function joint(i) {
     const p = pose?.[i];
     return p &&
-      p.visibility >= 0.6 &&
+      p.visibility >= (i === 24 ? 0.6 : 0.5) &&
       p.x >= 0 &&
       p.x <= 1 &&
       p.y >= 0 &&
@@ -113,6 +114,7 @@ export function observe(pose, hands, w, h) {
     );
     matches[k].push({
       pts,
+      certainRight: side === 1 && label.score >= 0.9 && inside,
       error: distances[k],
       ratio:
         inside && palm >= Math.max(9, 0.018 * size) ? d(4, 8) / palm : null,
@@ -127,13 +129,17 @@ export function observe(pose, hands, w, h) {
       found[k] = group[0];
   }
   const r = found[1]?.pts;
+  // A clear right hand provides a wrist even when Pose loses the torso.
+  const handWrist = !points[3] && found[1]?.certainRight && found[1].ratio != null;
+  if (handWrist) points[3] = r[0];
   points.push(
-    r && points[3] && found[1].error <= 0.12
+    r && points[3] && (handWrist || found[1].error <= 0.12)
       ? points[3].map((p, i) => p + r[9][i] - r[0][i])
       : null,
   );
   return {
     points,
+    handWrist: !!handWrist,
     hands: found,
     raw: [...angles(points), found[0]?.ratio ?? null, found[1]?.ratio ?? null],
     w,
@@ -148,14 +154,55 @@ export class Control {
   sync(v) {
     this.v = [...v];
     this.f = [...v.slice(0, 3), null, null];
+    this.resetTracking();
   }
-  update(raw) {
+  resetTracking() {
+    this.anchors = [null, null, null];
+    this.handFrames = 0;
+  }
+  follow(o) {
+    const raw = [...o.raw];
+    const arm = o.points.slice(1, 4);
+    this.handFrames = o.handWrist ? this.handFrames + 1 : 0;
+    if (o.handWrist && this.handFrames < 3) {
+      arm[2] = null;
+      raw[1] = raw[2] = raw[4] = null;
+    }
+    // A single point gives height, not a joint angle. Keep these targets
+    // separate from measured angles used for lesson scoring.
+    const visible = arm.some(Boolean);
+    const heightMode = visible && raw.slice(0, 3).every((v) => v == null);
+    const heights = arm.map((p, i) => {
+      if (!heightMode || !p) {
+        this.anchors[i] = null;
+        return null;
+      }
+      const y = p[1] / o.h;
+      let a = this.anchors[i];
+      if (!a || Math.abs(y - a.last) > 0.18) {
+        a = this.anchors[i] = { y, last: y, start: this.v[i], frames: 0 };
+      }
+      a.last = y;
+      if (++a.frames < 3) return null;
+      const [lo, hi, reverse] = this.settings[i];
+      const delta = a.y - y;
+      const dy = Math.sign(delta) * Math.max(0, Math.abs(delta) - 0.02);
+      if (!dy && !a.moved) return null;
+      a.moved = true;
+      const goal = a.start + dy * (hi - lo) * (reverse ? -2 : 2);
+      return clamp(goal, lo, hi);
+    });
+    if (!visible) raw[3] = raw[4] = null;
+    const line = this.update(raw, heights);
+    return { line, visible, heightMode, arm };
+  }
+  update(raw, heights = []) {
     raw.forEach((x, i) => {
-      if (x == null) {
+      if (x == null && heights[i] == null) {
         this.f[i] = i < 3 ? this.v[i] : null;
         return;
       }
-      const t = i < 3 ? target(i, x, this.settings) : x;
+      const t = heights[i] ?? (i < 3 ? target(i, x, this.settings) : x);
       const n = (this.f[i] =
         this.f[i] == null
           ? t
@@ -169,6 +216,6 @@ export class Control {
       else if (n < 0.22) this.v[i] = 175;
       else if (n > 0.28) this.v[i] = 5;
     });
-    return this.v.map((v, i) => (raw[i] == null ? "-" : v)).join(",");
+    return this.v.map((v, i) => (raw[i] == null && heights[i] == null ? "-" : v)).join(",");
   }
 }

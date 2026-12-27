@@ -34,6 +34,7 @@ ctrl.sync(initial);
 let tab = 0,
   board = null,
   pending = null,
+  releasing = false,
   stream = null,
   worker = null,
   ready = false,
@@ -48,6 +49,11 @@ let last = 0,
 function message(t) {
   $("message").textContent = t;
 }
+function usbFailure(text) {
+  $("usbResult").textContent = "USB 미연결 · " + text;
+  $("usbResult").hidden = false;
+  message("원인을 확인한 뒤 USB 연결을 다시 누르세요.");
+}
 function state(t) {
   $("state").textContent = t;
 }
@@ -55,12 +61,12 @@ function packet(t) {
   $("packet").textContent = t;
 }
 function ui() {
-  $("connect").textContent = board
+  $("connect").textContent = releasing ? "해제 중…" : board
     ? "연결 해제"
     : pending
       ? "연결 중…"
       : "USB 연결";
-  $("connect").disabled = !!pending || (tab === 2 && !board);
+  $("connect").disabled = releasing || !!pending || (tab === 2 && !board);
   $("start").textContent = running ? "Ⅱ 일시정지" : "▶ 따라 하기";
   $("start").disabled = tab >= 2 || !!pending || !!syncing;
   $("camera").textContent = stream ? "카메라 끄기" : "카메라 켜기";
@@ -108,7 +114,7 @@ const sliders = names.map((name, i) => {
   };
   return input;
 });
-function render(raw) {
+function render(raw, heightPoints) {
   if (tab === 2) return;
   simulate(ctrl.v);
   sliders.forEach((s, i) => {
@@ -129,7 +135,7 @@ function render(raw) {
     }
     s.value = Math.round(+s.min + level * (s.max - s.min));
     s.style.setProperty("--level", level * 100 + "%");
-    const human = x == null ? "가려짐" : i < 3 ? Math.round(x) + "°" : x.toFixed(2);
+    const human = heightPoints?.[i] ? "높이" : x == null ? "가려짐" : i < 3 ? Math.round(x) + "°" : x.toFixed(2);
     const targetText = i !== 4 ? v + "°"
       : v === 5 ? "열림" : v === 175 ? "닫힘"
       : "닫힘 " + clamp(Math.round((v - 5) / 1.7), 1, 99) + "%";
@@ -147,6 +153,7 @@ $("reset").onclick = () => {
 };
 async function disconnect(reason = "USB 연결을 해제했습니다.") {
   const b = board || pending;
+  if (b) releasing = true;
   running = tracked = false;
   epoch++;
   resetClock();
@@ -156,7 +163,14 @@ async function disconnect(reason = "USB 연결을 해제했습니다.") {
   packet("STOP");
   message(reason);
   ui();
-  await b?.close();
+  if (b) {
+    try {
+      await b.close();
+    } finally {
+      releasing = false;
+      ui();
+    }
+  }
 }
 async function sync() {
   if (!board) return;
@@ -208,16 +222,23 @@ $("connect").onclick = () => {
 $("skip").onclick = () => $("usb").close();
 $("choose").onclick = async () => {
   $("usb").close();
-  const b = new Board(() => {
-    if (board === b || pending === b)
-      disconnect("USB 연결이 끊겼습니다. 다시 연결하세요.");
+  $("usbResult").hidden = true;
+  const b = new Board((reason) => {
+    if (board === b || pending === b) {
+      const error = reason || "USB 전송 오류 · 케이블과 보드 전원을 확인하세요.";
+      disconnect(error);
+      usbFailure(error);
+    }
   });
   pending = b;
   ui();
   try {
-    const values = await b.open();
+    const values = await b.open((text) => {
+      if (pending === b) message(text);
+    });
     if (pending !== b || document.hidden || tab >= 2 || b.closing) {
       await b.close();
+      if (pending === b) usbFailure("화면을 벗어나 연결을 취소했습니다. 이 탭에서 다시 연결하세요.");
       return;
     }
     board = b;
@@ -228,13 +249,11 @@ $("choose").onclick = async () => {
     message("V3 연결 성공 · 카메라를 켜고 따라 하기를 누르세요.");
   } catch (e) {
     await b.close();
-    message(
-      e.name === "NotFoundError"
-        ? "포트 선택을 취소했습니다."
-        : e.name === "NetworkError"
-          ? "시리얼 모니터와 Python을 닫고 연결을 다시 시도하세요."
-          : e.message,
-    );
+    if (pending !== b) return;
+    if (e.name === "NotFoundError") message("포트 선택을 취소했습니다.");
+    else usbFailure(e.name === "NetworkError"
+      ? "포트 통신 실패 · USB 케이블과 보드 전원을 확인하세요."
+      : e.message);
   } finally {
     if (pending === b) pending = null;
     ui();
@@ -330,7 +349,7 @@ async function camera() {
       }
       if (!ready) {
         ready = true;
-        message("인식 준비 완료 · 골반부터 손끝까지 보이게 서세요.");
+        message("인식 준비 완료 · 오른팔을 화면에 보여 주세요. 허리가 보이지 않아도 됩니다.");
       }
       if (
         data.version === epoch &&
@@ -361,33 +380,36 @@ async function camera() {
         if (tab === 2) {
           experiment(o.raw);
         } else {
+          let heightPoints;
           if (running && !syncing) {
-            if (o.raw[0] == null && o.raw[1] == null) {
+            const { visible, heightMode, line, arm } = ctrl.follow(o);
+            if (!visible) {
               if (tracked) {
                 tracked = false;
                 resetClock();
                 sync();
+                if (!board) packet("가상 · STOP");
               }
               state("인식 대기");
               message(
                 "오른팔이 보이면 자동으로 재개합니다. 주변을 비워 주세요.",
               );
             } else {
-              if (!tracked)
-                message(
-                  board
-                    ? "실물 제어 중 · 정지하려면 Esc를 누르세요."
-                    : "가상 로봇팔이 따라 하는 중입니다.",
-                );
+              if (heightMode) heightPoints = arm;
+              const mode = heightMode ? "높이 제어" : o.raw.slice(0, 3).includes(null) ? "일부 인식" : "추적 중";
+              if (!tracked || $("state").textContent !== mode)
+                message(heightMode
+                  ? "보이는 관절을 천천히 위아래로 움직이세요. 가려진 축은 멈춥니다. Esc로 정지"
+                  : board ? "실물 제어 중 · 정지하려면 Esc를 누르세요."
+                          : "가상 로봇팔이 따라 하는 중입니다.");
               tracked = true;
-              state(o.raw.slice(0, 3).includes(null) ? "일부 인식" : "추적 중");
-              const line = ctrl.update(o.raw);
+              state(mode);
               board?.send(line);
               packet((board ? "" : "가상 · ") + line);
               if (tab === 1) check(o, ctrl, now);
             }
           }
-          render(o.raw);
+          render(o.raw, heightPoints);
         }
       }
       next();
@@ -415,6 +437,7 @@ $("start").onclick = () => {
   last = performance.now();
   // Intermediate jaw positions are only for manual simulation.
   if (!board) ctrl.v[4] = ctrl.v[4] > 135 ? 175 : 5;
+  ctrl.resetTracking();
   running = true;
   state("인식 대기");
   ui();

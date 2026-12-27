@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = "robot-arm-" + scope + "-";
-const key = prefix + "v5-hand-monitor";
+const key = prefix + "v7-partial-arm";
 const files = [
   "./",
   "index.html",

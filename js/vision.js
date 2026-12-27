@@ -7,7 +7,7 @@ let pose,
 // 작게 보이는 손은 손목 주변을 정사각형으로 잘라 좌우 한 칸씩 배치합니다.
 function regions(body, w, h) {
   const ok = (p) =>
-    p && p.visibility >= 0.6 && p.x >= 0 && p.y >= 0 && p.x <= 1 && p.y <= 1;
+    p && p.visibility >= 0.5 && p.x >= 0 && p.y >= 0 && p.x <= 1 && p.y <= 1;
   const out = [];
   for (const i of [15, 16]) {
     const p = body?.[i];
@@ -107,12 +107,12 @@ onmessage = async ({ data }) => {
         baseOptions: {
           modelAssetPath: new URL("models/" + name + ".task", root).href,
         },
-        minTrackingConfidence: 0.7,
+        minTrackingConfidence: 0.5,
       });
       pose = await PoseLandmarker.createFromOptions(files, {
         ...config("pose"),
         numPoses: 1,
-        minPoseDetectionConfidence: 0.7,
+        minPoseDetectionConfidence: 0.5,
       });
       hands = await HandLandmarker.createFromOptions(files, {
         ...config("hand"),
